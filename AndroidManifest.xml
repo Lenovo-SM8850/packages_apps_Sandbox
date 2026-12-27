@@ -64,6 +64,12 @@
             android:forceUriPermissions="true"
             android:grantUriPermissions="true" />
 
+        <!-- Saves and restores the configuration for the app data backup of the system -->
+        <provider
+            android:name=".io.ConfigBackupProvider"
+            android:authorities="com.crdroid.sandbox.databackup"
+            android:exported="false" />
+
         <!-- Standard FileProvider for internal cache sharing -->
         <provider
             android:name="androidx.core.content.FileProvider"
