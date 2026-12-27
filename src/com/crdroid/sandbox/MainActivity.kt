@@ -165,6 +165,12 @@ enum class SandboxScreen {
     FORGOT_PASSWORD
 }
 
+/** What the settings do with the configuration file. */
+enum class ConfigAction {
+    BACK_UP,
+    RESTORE
+}
+
 @Composable
 fun SandboxNavigation(
     securityManager: SandboxSecurityManager,
@@ -180,6 +186,7 @@ fun SandboxNavigation(
     }
     var selectedSecurityType by rememberSaveable { mutableStateOf(SecurityType.PIN) }
     var pendingSecurityType by rememberSaveable { mutableStateOf<SecurityType?>(null) }
+    var pendingConfigAction by rememberSaveable { mutableStateOf<ConfigAction?>(null) }
     var firstCredential by remember { mutableStateOf<Any?>(null) }
     var isConfirmStep by rememberSaveable { mutableStateOf(false) }
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -254,6 +261,22 @@ fun SandboxNavigation(
             if (!isConfirmStep) {
                 firstCredential = null
             }
+        }
+    }
+
+    val runConfigAction: (ConfigAction) -> Unit = { action ->
+        when (action) {
+            ConfigAction.BACK_UP -> onBackupAppList()
+            ConfigAction.RESTORE -> onRestoreAppList()
+        }
+    }
+    // The settings are not behind the lock, but the file has the hidden and the locked apps.
+    val requestConfigAction: (ConfigAction) -> Unit = { action ->
+        if (securityManager.isSetup()) {
+            pendingConfigAction = action
+            currentScreen = SandboxScreen.VERIFY_CURRENT_CREDENTIAL
+        } else {
+            runConfigAction(action)
         }
     }
 
@@ -546,25 +569,46 @@ fun SandboxNavigation(
                     forgotPasswordReturnScreen = SandboxScreen.SETTINGS
                     currentScreen = SandboxScreen.FORGOT_PASSWORD
                 },
-                onBackupAppList = onBackupAppList,
-                onRestoreAppList = onRestoreAppList
+                onBackupAppList = { requestConfigAction(ConfigAction.BACK_UP) },
+                onRestoreAppList = { requestConfigAction(ConfigAction.RESTORE) }
             )
         }
 
         SandboxScreen.VERIFY_CURRENT_CREDENTIAL -> {
             val securityType = securityManager.getSecurityType()
 
-            val onVerified = {
-                selectedSecurityType = pendingSecurityType ?: SecurityType.PIN
-                pendingSecurityType = null
-                firstCredential = null
-                isConfirmStep = false
-                currentScreen = SandboxScreen.CHANGE_SECURITY
+            val configAction = pendingConfigAction
+            val prefersBiometric = configAction != null && currentPreferBiometric &&
+                currentBiometricEnabled && securityManager.isBiometricAvailable()
+
+            val onVerified: () -> Unit = {
+                if (configAction != null) {
+                    pendingConfigAction = null
+                    currentScreen = SandboxScreen.SETTINGS
+                    runConfigAction(configAction)
+                } else {
+                    selectedSecurityType = pendingSecurityType ?: SecurityType.PIN
+                    pendingSecurityType = null
+                    firstCredential = null
+                    isConfirmStep = false
+                    currentScreen = SandboxScreen.CHANGE_SECURITY
+                }
             }
 
-            BackHandler {
+            val onCancelled: () -> Unit = {
                 pendingSecurityType = null
+                pendingConfigAction = null
                 currentScreen = SandboxScreen.SETTINGS
+            }
+
+            BackHandler { onCancelled() }
+
+            var isPrompted by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                if (prefersBiometric && !isPrompted) {
+                    isPrompted = true
+                    onShowBiometricPrompt(onVerified)
+                }
             }
 
             when (securityType) {
@@ -577,10 +621,7 @@ fun SandboxNavigation(
                         biometricType = if (currentBiometricEnabled && securityManager.isBiometricAvailable())
                             securityManager.getBiometricType() else SandboxSecurityManager.BiometricType.NONE,
                         onBiometricClick = { onShowBiometricPrompt(onVerified) },
-                        onBack = {
-                            pendingSecurityType = null
-                            currentScreen = SandboxScreen.SETTINGS
-                        }
+                        onBack = onCancelled
                     )
                 }
                 SecurityType.PASSWORD -> {
@@ -592,10 +633,8 @@ fun SandboxNavigation(
                         biometricType = if (currentBiometricEnabled && securityManager.isBiometricAvailable())
                             securityManager.getBiometricType() else SandboxSecurityManager.BiometricType.NONE,
                         onBiometricClick = { onShowBiometricPrompt(onVerified) },
-                        onBack = {
-                            pendingSecurityType = null
-                            currentScreen = SandboxScreen.SETTINGS
-                        }
+                        onBack = onCancelled,
+                        requestInitialFocus = !prefersBiometric
                     )
                 }
                 SecurityType.PATTERN -> {
@@ -607,18 +646,15 @@ fun SandboxNavigation(
                         biometricType = if (currentBiometricEnabled && securityManager.isBiometricAvailable())
                             securityManager.getBiometricType() else SandboxSecurityManager.BiometricType.NONE,
                         onBiometricClick = { onShowBiometricPrompt(onVerified) },
-                        onBack = {
-                            pendingSecurityType = null
-                            currentScreen = SandboxScreen.SETTINGS
-                        }
+                        onBack = onCancelled
                     )
                 }
                 SecurityType.NONE -> {
-                    selectedSecurityType = pendingSecurityType ?: SecurityType.PIN
-                    pendingSecurityType = null
-                    firstCredential = null
-                    isConfirmStep = false
-                    currentScreen = SandboxScreen.CHANGE_SECURITY
+                    if (configAction != null) {
+                        onCancelled()
+                    } else {
+                        onVerified()
+                    }
                 }
             }
         }
