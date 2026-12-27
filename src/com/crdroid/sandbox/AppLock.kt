@@ -4,6 +4,7 @@
  */
 package com.crdroid.sandbox
 
+import android.app.AppGlobals
 import android.app.AxSandboxManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -24,6 +25,13 @@ object AppLock {
         Log.w(TAG, "Could not read the app lock state of $packageName", e)
         false
     }
+
+    /**
+     * Like [isEnabled], but throws if the state cannot be read. It does not need this app to be
+     * installed for the user.
+     */
+    fun readEnabled(packageName: String, userId: Int): Boolean =
+        AppGlobals.getPackageManager().isPackageAppLockEnabled(packageName, userId)
 
     fun setLocked(
         context: Context,
