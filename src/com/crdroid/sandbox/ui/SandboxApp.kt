@@ -347,6 +347,14 @@ fun SandboxApp(
         if (pagerState.currentPage != 2) {
             vaultToolbarState.clearSelection()
         }
+        if (pagerState.currentPage != 0) {
+            onSearchExpandedChange(false)
+            searchQuery = ""
+        }
+    }
+
+    LaunchedEffect(isSearchExpanded) {
+        if (!isSearchExpanded) searchQuery = ""
     }
 
     BackHandler(enabled = isVaultMultiSelect) {
@@ -504,25 +512,27 @@ fun SandboxApp(
                             }
                         },
                         actions = {
-                            FilledIconToggleButton(
-                                checked = isSearchExpanded,
-                                onCheckedChange = {
-                                    clickSound()
-                                    onSearchExpandedChange(it)
-                                    if (!it) searchQuery = ""
-                                },
-                                shape = IconButtonDefaults.smallRoundShape,
-                                colors = IconButtonDefaults.filledIconToggleButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = if (isSearchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                                    contentDescription = stringResource(R.string.action_search)
-                                )
+                            if (pagerState.currentPage == 0) {
+                                FilledIconToggleButton(
+                                    checked = isSearchExpanded,
+                                    onCheckedChange = {
+                                        clickSound()
+                                        onSearchExpandedChange(it)
+                                        if (!it) searchQuery = ""
+                                    },
+                                    shape = IconButtonDefaults.smallRoundShape,
+                                    colors = IconButtonDefaults.filledIconToggleButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSearchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                        contentDescription = stringResource(R.string.action_search)
+                                    )
+                                }
                             }
 
                             BadgedBox(
@@ -586,7 +596,9 @@ fun SandboxApp(
                                 onUnlockRequest = onUnlockRequest,
                                 isPrivateUnlocked = isPrivateUnlocked,
                                 isSecuritySetup = isSecuritySetup,
-                                onSetupSecurity = onSetupSecurity
+                                onSetupSecurity = onSetupSecurity,
+                                refreshKey = refreshKey,
+                                onReloadApps = reloadApps
                             )
                             1 -> NotificationsTab(
                                 isUnlocked = isPrivateUnlocked,
@@ -917,23 +929,24 @@ private fun FloatingTabItem(
 private fun SandboxOptionsDropdown(
     app: AppInfo,
     sandboxManager: AxSandboxManager?,
-    onSandboxToggle: (AppInfo) -> Unit
+    onSandboxToggle: (AppInfo) -> Unit,
+    refreshKey: Int = 0
 ) {
     val scope = rememberCoroutineScope()
     val expanded by rememberSaveable { mutableStateOf(app.isSandboxed) }
 
-    var restrictInternet by remember(app.packageName, app.userId) {
+    var restrictInternet by remember(app.packageName, app.userId, refreshKey) {
         val gids = sandboxManager?.getRestrictedGids(app.packageName, app.userId)
         mutableStateOf(gids != null && gids.contains(AxSandboxManager.GID_INET))
     }
 
-    var restrictStorage by remember(app.packageName, app.userId) {
+    var restrictStorage by remember(app.packageName, app.userId, refreshKey) {
         val gids = sandboxManager?.getRestrictedGids(app.packageName, app.userId)
         val storageGids = AxSandboxManager.STORAGE_GIDS
         mutableStateOf(gids != null && storageGids.any { gids.contains(it) })
     }
 
-    var dataIsolation by remember(app.packageName, app.userId) {
+    var dataIsolation by remember(app.packageName, app.userId, refreshKey) {
         mutableStateOf(sandboxManager?.isSandboxDataIsolationEnabled(app.packageName, app.userId) == true)
     }
 
@@ -1052,13 +1065,14 @@ private val SPOOF_ACCESSIBILITY_KEYS = listOf(
 @Composable
 private fun SpoofSettingsDropdown(
     app: AppInfo,
-    sandboxManager: AxSandboxManager?
+    sandboxManager: AxSandboxManager?,
+    refreshKey: Int = 0
 ) {
     if (sandboxManager == null) return
 
     val scope = rememberCoroutineScope()
 
-    val enabledSettings = remember(app.packageName, app.userId) {
+    val enabledSettings = remember(app.packageName, app.userId, refreshKey) {
         mutableStateMapOf<String, Boolean>().apply {
             SPOOF_SETTINGS.forEach { entry ->
                 put(entry.key, sandboxManager.isSpoofSettingEnabled(
@@ -1156,8 +1170,14 @@ private fun HideSettingsDropdown(
 @Composable
 private fun AppHeader(
     app: AppInfo,
-    onLaunch: (AppInfo) -> Unit
+    onLaunch: (AppInfo) -> Unit,
+    refreshKey: Int = 0
 ) {
+    val context = LocalContext.current
+    val canLaunch = remember(app.packageName, app.userId, refreshKey) {
+        canLaunchApp(context, app.packageName, app.userId)
+    }
+
     BasePreference(
         title = app.label,
         summary = app.packageName,
@@ -1169,15 +1189,17 @@ private fun AppHeader(
             )
         },
         widget = {
-            SandboxIconButton(
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = stringResource(R.string.action_launch),
-                onClick = { onLaunch(app) },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            if (canLaunch) {
+                SandboxIconButton(
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = stringResource(R.string.action_launch),
+                    onClick = { onLaunch(app) },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
+            }
         }
     )
 }
@@ -1259,7 +1281,9 @@ fun AppsTab(
     onUnlockRequest: () -> Unit = {},
     isPrivateUnlocked: Boolean = false,
     isSecuritySetup: Boolean = false,
-    onSetupSecurity: () -> Unit = {}
+    onSetupSecurity: () -> Unit = {},
+    refreshKey: Int = 0,
+    onReloadApps: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1279,6 +1303,8 @@ fun AppsTab(
         scope.launch {
             toggleAppLock(context, app.packageName, app.userId, !app.isLocked)
             selectedApp = app.copy(isLocked = !app.isLocked)
+            // The platform App Lock does not write the Sandbox config that reloads the list.
+            onReloadApps()
         }
     }
 
@@ -1326,6 +1352,16 @@ fun AppsTab(
         showBottomSheet = true
     }
 
+    LaunchedEffect(apps) {
+        selectedApp = selectedApp?.let { selected -> apps.find { it.key == selected.key } ?: selected }
+    }
+
+    LaunchedEffect(isPrivateUnlocked) {
+        if (!isPrivateUnlocked && selectedApp?.let { it.isLocked || it.isHidden } == true) {
+            onSheetDismiss()
+        }
+    }
+
     if (showBottomSheet && selectedApp != null) {
         SandboxBottomSheet(onDismiss = onSheetDismiss) {
             AppQuickActionsSheet(
@@ -1336,6 +1372,7 @@ fun AppsTab(
                 onSandboxToggle = onSandboxToggle,
                 onLaunch = { app -> launchApp(context, app.packageName, app.userId) },
                 onDismiss = onSheetDismiss,
+                refreshKey = refreshKey,
             )
         }
     }
@@ -1706,11 +1743,15 @@ private fun AppQuickActionsSheet(
     onLauncherHideToggle: (AppInfo) -> Unit,
     onSandboxToggle: (AppInfo) -> Unit,
     onLaunch: (AppInfo) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    refreshKey: Int
 ) {
     val context = LocalContext.current
     val sandboxManager = remember {
         context.getSystemService(AxSandboxManager::class.java)
+    }
+    val lockSupported = remember(app.packageName, app.userId, refreshKey) {
+        AppLock.isSupported(context, sandboxManager, app.packageName, app.userId)
     }
 
     LazyColumn(
@@ -1718,17 +1759,19 @@ private fun AppQuickActionsSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { AppHeader(app = app, onLaunch = onLaunch) }
+        item { AppHeader(app = app, onLaunch = onLaunch, refreshKey = refreshKey) }
 
-        item {
-            PreferenceGroup {
-                item {
-                    SwitchPreference(
-                        title = stringResource(R.string.action_lock),
-                        icon = if (app.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                        checked = app.isLocked,
-                        onCheckedChange = { onLockToggle(app) },
-                    )
+        if (app.isLocked || lockSupported) {
+            item {
+                PreferenceGroup {
+                    item {
+                        SwitchPreference(
+                            title = stringResource(R.string.action_lock),
+                            icon = if (app.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            checked = app.isLocked,
+                            onCheckedChange = { onLockToggle(app) },
+                        )
+                    }
                 }
             }
         }
@@ -1745,14 +1788,16 @@ private fun AppQuickActionsSheet(
             SandboxOptionsDropdown(
                 app = app,
                 sandboxManager = sandboxManager,
-                onSandboxToggle = onSandboxToggle
+                onSandboxToggle = onSandboxToggle,
+                refreshKey = refreshKey
             )
         }
 
         item {
             SpoofSettingsDropdown(
                 app = app,
-                sandboxManager = sandboxManager
+                sandboxManager = sandboxManager,
+                refreshKey = refreshKey
             )
         }
     }
@@ -1879,8 +1924,13 @@ fun NotificationsTab(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             itemsIndexed(notifications, key = { _, item -> item.key }) { index, notification ->
+                val canOpen = remember(notification) {
+                    notification.contentIntent != null ||
+                        canLaunchApp(context, notification.packageName, notification.userId)
+                }
                 NotificationItem(
                     notification = notification,
+                    canOpen = canOpen,
                     first = index == 0,
                     last = index == notifications.lastIndex,
                     onLaunch = {
@@ -1904,6 +1954,7 @@ fun NotificationsTab(
 @Composable
 private fun NotificationItem(
     notification: HiddenNotification,
+    canOpen: Boolean,
     first: Boolean,
     last: Boolean,
     onLaunch: () -> Unit = {},
@@ -1917,7 +1968,7 @@ private fun NotificationItem(
     ) {
         Column(
             modifier = Modifier
-                .clickable {
+                .clickable(enabled = canOpen) {
                     clickSound()
                     onLaunch()
                 }
@@ -1997,11 +2048,13 @@ private fun NotificationItem(
                 SandboxTextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.action_dismiss))
                 }
-                SandboxTonalButton(
-                    text = stringResource(R.string.action_open),
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    onClick = onLaunch
-                )
+                if (canOpen) {
+                    SandboxTonalButton(
+                        text = stringResource(R.string.action_open),
+                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                        onClick = onLaunch
+                    )
+                }
             }
         }
     }
@@ -2041,6 +2094,18 @@ private suspend fun toggleAppSandboxed(context: Context, packageName: String, us
     } catch (e: Exception) {
         Log.e(TAG, "Error toggling app sandboxed for $packageName", e)
     }
+}
+
+private fun canLaunchApp(context: Context, packageName: String, userId: Int): Boolean = try {
+    val userActivities = if (userId == 0) null else {
+        context.getSystemService(LauncherApps::class.java)
+            ?.getActivityList(packageName, UserHandle.of(userId))
+    }
+    !userActivities.isNullOrEmpty() ||
+        context.packageManager.getLaunchIntentForPackage(packageName) != null
+} catch (e: Exception) {
+    Log.e(TAG, "Error resolving the launch activity of $packageName", e)
+    false
 }
 
 private fun launchApp(context: Context, packageName: String, userId: Int = 0) {

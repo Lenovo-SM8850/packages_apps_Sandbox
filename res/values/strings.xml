@@ -126,6 +126,7 @@
     <string name="password_title_confirm">Confirm Password</string>
     <string name="password_title_enter">Enter Password</string>
     <string name="password_prompt_create">Choose a secure password</string>
+    <string name="password_prompt_create_min_length">Choose a password with at least 4 characters</string>
     <string name="password_prompt_confirm">Re-enter your password</string>
     <string name="password_prompt_unlock">Enter your password to unlock private apps</string>
     <string name="password_error_mismatch">Passwords mismatched. Try again or go back.</string>

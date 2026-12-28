@@ -7,6 +7,7 @@ package com.crdroid.sandbox
 import android.app.AppGlobals
 import android.app.AxSandboxManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.UserHandle
 import android.util.Log
@@ -32,6 +33,22 @@ object AppLock {
      */
     fun readEnabled(packageName: String, userId: Int): Boolean =
         AppGlobals.getPackageManager().isPackageAppLockEnabled(packageName, userId)
+
+    /** Whether one of the two locks can lock the package. Both refuse apps with no launcher entry. */
+    fun isSupported(
+        context: Context,
+        sandboxManager: AxSandboxManager?,
+        packageName: String,
+        userId: Int,
+    ): Boolean {
+        if (sandboxManager?.isPackageLockable(packageName, userId) == true) return true
+        val launcherEntry = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(packageName)
+        return packageManager(context, userId)
+            .queryIntentActivities(launcherEntry, PackageManager.MATCH_DISABLED_COMPONENTS)
+            .any { it.activityInfo.enabled && it.activityInfo.exported }
+    }
 
     fun setLocked(
         context: Context,

@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
@@ -204,6 +205,7 @@ fun SandboxNavigation(
     var currentSecurityType by remember { mutableStateOf(securityManager.getSecurityType()) }
     var currentBiometricEnabled by remember { mutableStateOf(securityManager.isBiometricEnabled()) }
     var currentPreferBiometric by remember { mutableStateOf(securityManager.isPreferBiometric()) }
+    var isBiometricAvailable by remember { mutableStateOf(securityManager.isBiometricAvailable()) }
     var hasSecurityQuestion by remember { mutableStateOf(securityManager.hasSecurityQuestion()) }
     var forgotPasswordReturnScreen by rememberSaveable { mutableStateOf(SandboxScreen.UNLOCK_PRIVATE) }
 
@@ -220,6 +222,9 @@ fun SandboxNavigation(
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isBiometricAvailable = securityManager.isBiometricAvailable()
+            }
             if (event == Lifecycle.Event.ON_PAUSE && securityManager.isSetup() && !isPickingFiles) {
                 lastPauseTime = System.currentTimeMillis()
             } else if (event == Lifecycle.Event.ON_RESUME && securityManager.isSetup()) {
@@ -438,6 +443,8 @@ fun SandboxNavigation(
                                 password == (firstCredential as? String)
                             }
                         },
+                        promptText = if (isConfirmStep) null
+                            else stringResource(R.string.password_prompt_create_min_length),
                         confirmPassword = if (isConfirmStep) firstCredential as? String else null,
                         onBack = handleBack
                     )
@@ -516,7 +523,7 @@ fun SandboxNavigation(
                 currentLockedAppTimeout = currentLockedAppTimeout,
                 currentPrivateBehavior = currentPrivateBehavior,
                 currentPrivateTimeout = currentPrivateTimeout,
-                isBiometricAvailable = securityManager.isBiometricAvailable(),
+                isBiometricAvailable = isBiometricAvailable,
                 isBiometricEnabled = currentBiometricEnabled,
                 isPreferBiometric = currentPreferBiometric,
                 onBackClick = { currentScreen = SandboxScreen.MAIN },
@@ -716,6 +723,8 @@ fun SandboxNavigation(
                                 password == (firstCredential as? String)
                             }
                         },
+                        promptText = if (isConfirmStep) null
+                            else stringResource(R.string.password_prompt_create_min_length),
                         confirmPassword = if (isConfirmStep) firstCredential as? String else null,
                         onBack = handleBack
                     )
