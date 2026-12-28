@@ -89,14 +89,14 @@
     <string name="action_unlock">Unlock</string>
     <string name="no_private_notifications_title">No private notifications</string>
     <string name="no_private_notifications_description">Notifications from hidden apps will appear here</string>
-    <string name="action_dismiss">Dismiss</string>
+    <string name="action_dismiss">Remove from list</string>
     <string name="action_open">Open</string>
 
     <!-- Vault tab -->
     <string name="vault_locked_title">Vault Locked</string>
     <string name="vault_locked_description">Unlock the private area to access your secure vault</string>
     <string name="vault_empty_title">Vault is empty</string>
-    <string name="vault_empty_description">Files you import will be moved here and hidden from other apps</string>
+    <string name="vault_empty_description">Imported files are kept here, hidden from other apps. Some originals may not be removed.</string>
     <string name="action_import_vault">Import to Vault</string>
     <string name="action_export">Export</string>
     <string name="action_restore">Restore</string>
@@ -155,7 +155,7 @@
     <string name="setup_pin_title">PIN</string>
     <string name="setup_pin_description">4-digit code</string>
     <string name="setup_password_title">Password</string>
-    <string name="setup_password_description">Alphanumeric password</string>
+    <string name="setup_password_description">At least 4 characters</string>
     <string name="setup_pattern_title">Pattern</string>
     <string name="setup_pattern_description">Draw pattern to unlock</string>
     <string name="action_skip">Skip for now</string>
@@ -196,7 +196,7 @@
     <string name="settings_use_pin">Use PIN</string>
     <string name="settings_use_pin_summary">4-digit code</string>
     <string name="settings_use_password">Use Password</string>
-    <string name="settings_use_password_summary">Alphanumeric password</string>
+    <string name="settings_use_password_summary">At least 4 characters</string>
     <string name="settings_use_pattern">Use Pattern</string>
     <string name="settings_use_pattern_summary">Draw pattern to unlock</string>
 
@@ -204,7 +204,7 @@
     <string name="settings_biometric_unlock">Unlock with Biometrics</string>
     <string name="settings_biometric_unlock_summary">Use fingerprint or face unlock</string>
     <string name="settings_auto_biometric">Auto-show Biometric Prompt</string>
-    <string name="settings_auto_biometric_summary">Automatically show biometric prompt when opening locked apps</string>
+    <string name="settings_auto_biometric_summary">Show the biometric prompt automatically when unlocking</string>
 
     <string name="settings_recovery_title">Recovery</string>
     <string name="settings_forgot_password">Forgot Password</string>
@@ -217,18 +217,18 @@
     <string name="settings_behavior_on_leave">Re-lock when leaving app</string>
     <string name="settings_behavior_on_leave_summary">Re-lock immediately when leaving the unlocked app</string>
     <string name="settings_behavior_timeout">Re-lock after timeout</string>
-    <string name="settings_behavior_timeout_summary">Re-lock after %ds of inactivity</string>
+    <string name="settings_behavior_timeout_summary">Re-lock %ds after leaving the app</string>
     <string name="settings_behavior_screen_off">Re-lock on screen off</string>
     <string name="settings_behavior_screen_off_summary">Keep unlocked when switching apps, lock on screen off</string>
-    <string name="settings_behavior_on_kill">Re-lock only when killed</string>
-    <string name="settings_behavior_on_kill_summary">Keep unlocked until Sandbox is force closed</string>
+    <string name="settings_behavior_on_kill">Re-lock only when the app stops</string>
+    <string name="settings_behavior_on_kill_summary">Stay unlocked until the app stops running</string>
 
     <string name="settings_private_behavior_title">Private section behavior</string>
-    <string name="settings_private_behavior_summary">Controls when the private apps section locks</string>
+    <string name="settings_private_behavior_summary">When private apps, notifications, and Vault lock</string>
     <string name="settings_private_on_leave">Collapse when leaving</string>
-    <string name="settings_private_on_leave_summary">Collapse and lock when leaving Sandbox app</string>
+    <string name="settings_private_on_leave_summary">Collapse and lock if you are away from Sandbox for more than 30 seconds</string>
     <string name="settings_private_timeout">Collapse after timeout</string>
-    <string name="settings_private_timeout_summary">Collapse after %ds of leaving the app</string>
+    <string name="settings_private_timeout_summary">Collapse when you return more than %ds after last unlocking or opening Sandbox</string>
 
     <string name="settings_timeout_title">Lock Timeout</string>
     <string name="settings_about_title">About</string>
